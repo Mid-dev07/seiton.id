@@ -71,9 +71,6 @@ check(JSON.parse(read("package.json")).scripts["prepare:assets"] === "node scrip
 check(JSON.parse(read("package.json")).dependencies.sharp === "0.35.5", "Versi Sharp untuk optimasi gambar belum dipatok.");
 check(fs.existsSync("scripts/optimize-demo-assets.mjs"), "Skrip optimasi WebP responsif belum tersedia.");
 check(fs.existsSync("scripts/strip-source-demo-assets.mjs"), "Penghapusan file sumber dari output deployment belum tersedia.");
-check(read("scripts/strip-source-demo-assets.mjs").includes("/analytics-consent.js") &&
-  read("scripts/strip-source-demo-assets.mjs").includes("/analytics-consent.css"),
-  "Pusat demonstrasi harus menghapus controller dan stylesheet Analytics milik website utama.");
 check(read("scripts/strip-source-demo-assets.mjs").includes('candidates.push("analytics-consent.js", "analytics-consent.css", "sitemap.xml")') &&
   read("scripts/strip-source-demo-assets.mjs").includes('User-agent: *\\nAllow: /\\n'),
   "Pusat demonstrasi harus menghapus sitemap utama dan membuat robots.txt yang tidak merujuk sitemap domain utama.");

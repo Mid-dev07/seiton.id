@@ -3,7 +3,6 @@ node_modules/
 dist/
 dist-demo/
 .astro/
-package-lock.json
 
 # Generated responsive WebP variants; rebuilt from the original Google Flow uploads.
 public/assets/optimized-demo-products/

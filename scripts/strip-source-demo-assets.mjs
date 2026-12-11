@@ -36,33 +36,21 @@ const walk = async (directory) => {
   }
 };
 
-await walk(root);
-
 if (outputMode === "demo") {
-  const legalPages = ["ketentuan/index.html", "privasi/index.html"];
-  const loader = '<script async src="https://www.googletagmanager.com/gtm.js?id=GTM-K3LKMTF3"></script>';
-  const initializer = `<script>
-  window.dataLayer = window.dataLayer || [];
-  function gtag(){dataLayer.push(arguments);}
-  gtag('js', new Date());
-</script>`;
-  const consentScriptEnabled = '<script src="/analytics-consent.js" defer data-analytics-enabled="true"></script>';
-  const consentScriptDisabled = '<script src="/analytics-consent.js" defer data-analytics-enabled="false"></script>';
-  const consentStyles = '<link rel="stylesheet" href="/analytics-consent.css">';
-  for (const relative of legalPages) {
-    const file = path.resolve(root, relative);
-    if (!file.startsWith(root + path.sep)) throw new Error("Path demo legal tidak valid: " + relative);
-    const html = await fs.readFile(file, "utf8").catch(() => null);
-    if (html === null) continue;
-    const cleaned = html.replace(loader, "").replace(initializer, "")
-      .replace(consentScriptEnabled, "").replace(consentScriptDisabled, "")
-      .replace(consentStyles, "");
-    if (cleaned !== html) {
-      await fs.writeFile(file, cleaned);
-      console.log("Main-site GTM and consent UI excluded from demo legal copy: /" + relative);
-    }
-  }
+  // Main and demo share public/, but the legal documents belong on main only.
+  const legalSlugs = ["ketentuan", "privasi"];
+  await Promise.all(legalSlugs.map((slug) => fs.rm(path.join(root, slug, "index.html"), { force: true })));
+  const redirects = legalSlugs.flatMap((slug) => [
+    `/${slug} https://seiton.biz.id/${slug}/ 301`,
+    `/${slug}/ https://seiton.biz.id/${slug}/ 301`,
+    `/${slug}/index.html https://seiton.biz.id/${slug}/ 301`
+  ]);
+  // Do not ship the main site's relative legacy redirects on the demo host.
+  await fs.writeFile(path.join(root, "_redirects"), redirects.join("\n") + "\n", "utf8");
+  console.log("Demo legal routes redirect to the main website; main-only legacy redirects excluded.");
 }
+
+await walk(root);
 
 let removedBytes = 0;
 for (const relative of candidates) {

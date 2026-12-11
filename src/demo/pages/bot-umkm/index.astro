@@ -13,8 +13,8 @@ const ranked=[...dataset.products].sort((a,b)=>b.soldDuringPeriod-a.soldDuringPe
   <section class="page-hero"><div class="container"><p class="eyebrow">DEMO PRODUK 05 · SISTEM BOT UMKM</p><h1>Coba alur pemesanan dan pengelolaan pesanan.</h1><p class="lead">Jelajahi simulasi dari sisi pelanggan sampai pemilik usaha: pilih produk, buat pesanan, kirim konfirmasi, dan tinjau laporan penjualan.</p><DemoLabel label="Simulasi dengan data contoh" detail="Tidak terhubung ke Telegram, WhatsApp, database, payment gateway, atau pelanggan sungguhan."/></div></section>
   <section class="section"><div class="container bot-demo">
     <div class="bot-business-bar"><div class="bot-business-mark">KT</div><div><strong>{dataset.business}</strong><span>Usaha fiktif · {dataset.products.length} SKU · {dataset.period.label}</span></div><span class="pill">MODE DEMO</span></div>
-    <div class="bot-tabs" role="tablist" aria-label="Tampilan simulasi"><button type="button" class="is-active" data-view="customer" role="tab" aria-selected="true">Tampilan Pelanggan</button><button type="button" data-view="owner" role="tab" aria-selected="false">Panel Pemilik</button></div>
-    <section data-panel="customer" class="bot-panel">
+    <div class="bot-tabs" role="tablist" aria-label="Tampilan simulasi"><button type="button" id="bot-tab-customer" class="is-active" data-view="customer" role="tab" aria-controls="bot-panel-customer" aria-selected="true" tabindex="0">Tampilan Pelanggan</button><button type="button" id="bot-tab-owner" data-view="owner" role="tab" aria-controls="bot-panel-owner" aria-selected="false" tabindex="-1">Panel Pemilik</button></div>
+    <section id="bot-panel-customer" data-panel="customer" class="bot-panel" role="tabpanel" aria-labelledby="bot-tab-customer" tabindex="0">
       <div class="section-heading"><div><p class="eyebrow">SISI PELANGGAN</p><h2>Pilih produk untuk dipesan.</h2></div><span class="pill">{dataset.products.length} produk demo</span></div>
       <div class="bot-shop-layout">
         <div class="bot-catalog">
@@ -28,7 +28,7 @@ const ranked=[...dataset.products].sort((a,b)=>b.soldDuringPeriod-a.soldDuringPe
       </div>
       <section class="bot-help"><div><p class="eyebrow">BANTUAN PELANGGAN</p><h3>Contoh respons otomatis</h3><p>Pilih topik untuk melihat contoh respons bantuan.</p></div><div class="bot-help-buttons"><button data-help="menu">Lihat menu</button><button data-help="order">Cara memesan</button><button data-help="payment">Pembayaran</button><button data-help="status">Status pesanan</button></div><div id="bot-help-response" role="status" aria-live="polite">Pilih topik bantuan.</div></section>
     </section>
-    <section data-panel="owner" class="bot-panel" hidden>
+    <section id="bot-panel-owner" data-panel="owner" class="bot-panel" role="tabpanel" aria-labelledby="bot-tab-owner" tabindex="0" hidden>
       <p class="eyebrow">SISI PEMILIK</p><h2>Ringkasan operasional demo.</h2><div class="bot-warning"><strong>Panel pemilik simulasi.</strong><span>Tanpa login, database, atau transaksi nyata. Perubahan hanya berlaku selama halaman masih terbuka.</span></div>
       <div class="bot-group-title"><h3>Pesanan sesi ini</h3><span id="bot-owner-count">0 pesanan</span></div><div id="bot-owner-orders"><p class="muted-note">Belum ada pesanan demo. Buat pesanan dari tampilan pelanggan.</p></div>
       <section class="bot-report"><p class="eyebrow">LAPORAN PENJUALAN · 30 HARI</p><h3>Rekap dataset contoh</h3><div class="bot-report-kpis"><article><span>Jumlah pesanan</span><strong>{dataset.summary.orders}</strong></article><article><span>Unit terjual</span><strong>{dataset.summary.units}</strong></article><article><span>Omzet kotor contoh</span><strong>{rupiah(dataset.summary.grossRevenue)}</strong></article></div><p class="muted-note">Angka di atas merupakan agregat data contoh. Rekap berikut mengikuti kelompok tanggal yang sudah disetujui, bukan transaksi individual.</p>
@@ -115,11 +115,33 @@ const ranked=[...dataset.products].sort((a,b)=>b.soldDuringPeriod-a.soldDuringPe
       status:"Buka Panel Pemilik untuk melihat status pesanan pada sesi yang sama. Status tidak disimpan setelah halaman dimuat ulang."
     };
     root.querySelectorAll("[data-help]").forEach((button)=>button.addEventListener("click",()=>{root.querySelector("#bot-help-response").textContent=help[button.dataset.help];}));
-    root.querySelectorAll("[data-view]").forEach((button)=>button.addEventListener("click",()=>{
-      const view=button.dataset.view;
-      root.querySelectorAll("[data-view]").forEach((tab)=>{const selected=tab===button;tab.classList.toggle("is-active",selected);tab.setAttribute("aria-selected",String(selected));});
-      root.querySelectorAll("[data-panel]").forEach((panel)=>{panel.hidden=panel.dataset.panel!==view;});
-    }));
+    const tabs = [...root.querySelectorAll("[data-view]")];
+    const panels = root.querySelectorAll("[data-panel]");
+    function activateTab(activeTab) {
+      tabs.forEach((tab) => {
+        const selected = tab === activeTab;
+        tab.classList.toggle("is-active", selected);
+        tab.setAttribute("aria-selected", String(selected));
+        tab.tabIndex = selected ? 0 : -1;
+      });
+      panels.forEach((panel) => {
+        panel.hidden = panel.dataset.panel !== activeTab.dataset.view;
+      });
+    }
+    tabs.forEach((tab, index) => {
+      tab.addEventListener("click", () => activateTab(tab));
+      tab.addEventListener("keydown", (event) => {
+        let next;
+        if (event.key === "ArrowLeft") next = (index + tabs.length - 1) % tabs.length;
+        else if (event.key === "ArrowRight") next = (index + 1) % tabs.length;
+        else if (event.key === "Home") next = 0;
+        else if (event.key === "End") next = tabs.length - 1;
+        else return;
+        event.preventDefault();
+        activateTab(tabs[next]);
+        tabs[next].focus();
+      });
+    });
     renderCart();
   }
 </script>
