@@ -471,8 +471,8 @@ const nonEtalaseFeatured = featuredServices.filter((service) => service.slug !==
         <a href="/harga/" class="ih-inline-link ih-price-link">Lihat informasi harga dan ketentuan <span aria-hidden="true">→</span></a>
       </div>
 
-      <form class="ih-consult-form" id="ih-consult-form" data-wa-number={whatsappNumber}>
-        <div class="ih-form-heading"><span>BUAT DRAFT KONSULTASI</span><small>Isian opsional, kecuali pilihan yang kamu perlukan.</small></div>
+      <div class="ih-consult-form" id="ih-consult-form" role="group" aria-labelledby="ih-consult-form-heading" data-wa-number={whatsappNumber}>
+        <div class="ih-form-heading"><span id="ih-consult-form-heading">BUAT DRAFT KONSULTASI</span><small>Isian opsional, kecuali pilihan yang kamu perlukan.</small></div>
         <label for="ih-business-name">Nama usaha <span>(opsional)</span></label>
         <input type="text" id="ih-business-name" name="businessName" maxlength="80" placeholder="Contoh: Kedai Kopi Kita" autocomplete="organization" />
         <label for="ih-business-type">Jenis usaha</label>
@@ -496,9 +496,10 @@ const nonEtalaseFeatured = featuredServices.filter((service) => service.slug !==
         <textarea id="ih-business-need" name="businessNeed" rows="3" maxlength="500" placeholder="Contoh: Saya ingin menata daftar produk dan memudahkan pelanggan melihat menu."></textarea>
         <div class="ih-form-actions">
           <a class="ih-button ih-button-whatsapp" id="ih-send-whatsapp" href={whatsappUrl} target="_blank" rel="noopener noreferrer">Lanjut melalui WhatsApp <span aria-hidden="true">↗</span></a>
-          <button class="ih-button ih-button-copy" type="button" id="ih-copy-draft">Salin draft pesan</button>
+          <button class="ih-button ih-button-copy" type="button" id="ih-copy-draft" hidden>Salin draft pesan</button>
         </div>
-      </form>
+        <noscript><p>Draft otomatis memerlukan JavaScript. Kamu tetap bisa membuka WhatsApp dan menulis pesannya di sana.</p></noscript>
+      </div>
       <div class="ih-message-preview">
         <div><span>PRATINJAU PESAN</span><small id="ih-copy-status" aria-live="polite">Draft diperbarui saat kamu mengubah isian.</small></div>
         <pre id="ih-message-draft">Halo Seiton.id, saya ingin berkonsultasi tentang kebutuhan digital usaha saya.
@@ -776,6 +777,7 @@ Mohon bantu saya memahami pilihan solusi yang sesuai. Terima kasih.</pre>
     consultationForm.addEventListener("change", buildDraft);
     buildDraft();
     if (copyButton) {
+      copyButton.hidden = false;
       copyButton.addEventListener("click", async () => {
         const message = buildDraft();
         try {

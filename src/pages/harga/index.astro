@@ -29,7 +29,11 @@ import WhatsAppCTA from "../../components/WhatsAppCTA.astro";
         </div>
         <p>Harga diperbarui dari API resmi saat halaman dibuka. Produk yang tidak tersedia dan add-on ditampilkan terpisah agar status setiap layanan mudah dibaca. Jika sumber API tidak tersedia, halaman tidak menampilkan angka harga cadangan.</p>
       </div>
-      <p id="price-status" class="price-status" role="status" aria-live="polite">Memuat daftar harga terbaru…</p>
+      <p id="price-status" class="price-status" role="status" aria-live="polite" hidden>Memuat daftar harga terbaru…</p>
+      <noscript>
+        <p class="price-status">Daftar harga memerlukan JavaScript. Hubungi Seiton.id via WhatsApp untuk rincian harga terbaru.</p>
+        <WhatsAppCTA message="Halo Seiton.id, boleh minta rincian harga layanan terbaru?"/>
+      </noscript>
       <div id="price-error-actions" class="hero-actions" hidden>
         <button id="price-retry" type="button" class="button button-secondary">Coba Muat Ulang</button>
         <WhatsAppCTA label="Konsultasi Harga via WhatsApp" message="Halo Seiton.id, halaman harga sedang belum dapat dimuat. Boleh minta rincian harga layanan terbaru?"/>
@@ -83,7 +87,11 @@ import WhatsAppCTA from "../../components/WhatsAppCTA.astro";
     return element;
   }
 
-  function cardFor(item, packageParts, packagePartsReady) {
+  function readPrice(value) {
+    return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
+  }
+
+  function cardFor(item, packageParts) {
     const card = node("article", "", "card price-card");
     card.id = item.id || "";
     if (item.id === "paket-website-telegram") card.classList.add("price-card-featured");
@@ -97,19 +105,19 @@ import WhatsAppCTA from "../../components/WhatsAppCTA.astro";
       return { card, available: false };
     }
 
-    const amount = Number(item.harga);
-    if (!Number.isFinite(amount) || amount < 0) return null;
+    const amount = readPrice(item.harga);
+    if (amount === null) return null;
     let description = item.deskripsi || "";
     let features = Array.isArray(item.fitur) ? item.fitur : [];
 
     if (item.id === "paket-website-telegram") {
-      if (packagePartsReady) {
-        const unitTotal = packageParts.reduce((total, product) => total + Number(product.harga), 0);
+      if (packageParts) {
+        const unitTotal = packageParts.reduce((total, part) => total + part.amount, 0);
         const difference = Math.abs(amount - unitTotal);
         description = difference === 0
           ? "Paket menggabungkan tiga layanan satuan. Domain tidak termasuk."
           : "Paket menggabungkan tiga layanan satuan. Selisih terhadap total harga satuan: " + rupiah.format(difference) + ". Domain tidak termasuk.";
-        features = packageParts.map((product) => product.nama + " — " + rupiah.format(Number(product.harga)));
+        features = packageParts.map((part) => part.name + " — " + rupiah.format(part.amount));
       } else {
         description = "Paket menggabungkan tiga layanan. Rincian perbandingan harga satuan belum dapat dimuat; silakan konfirmasi melalui WhatsApp.";
         features = [];
@@ -155,8 +163,12 @@ import WhatsAppCTA from "../../components/WhatsAppCTA.astro";
       }
 
       const productById = new Map(data.produk.filter((item) => item && typeof item === "object").map((product) => [product.id, product]));
-      const packageParts = ["katalog", "profile", "telegram"].map((id) => productById.get(id));
-      const packagePartsReady = packageParts.every((product) => product && Number.isFinite(Number(product.harga)) && Number(product.harga) >= 0);
+      const parts = ["katalog", "profile", "telegram"].map((id) => {
+        const product = productById.get(id);
+        const amount = readPrice(product?.harga);
+        return amount === null ? null : { name: product.nama, amount };
+      });
+      const packageParts = parts.every((part) => part !== null) ? parts : null;
       const availableFragment = document.createDocumentFragment();
       const unavailableFragment = document.createDocumentFragment();
       let availableCount = 0;
@@ -164,7 +176,7 @@ import WhatsAppCTA from "../../components/WhatsAppCTA.astro";
 
       data.produk.forEach((item) => {
         if (!item || typeof item !== "object") return;
-        const result = cardFor(item, packageParts, packagePartsReady);
+        const result = cardFor(item, packageParts);
         if (!result) return;
         if (result.available) {
           availableFragment.append(result.card);
@@ -181,8 +193,9 @@ import WhatsAppCTA from "../../components/WhatsAppCTA.astro";
         if (!item || typeof item !== "object") return;
         const card = node("article", "", "price-addon");
         card.append(node("h3", item.nama));
-        const amount = Number(item.harga);
-        if (Number.isFinite(amount) && amount >= 0) card.append(node("strong", rupiah.format(amount)));
+        const amount = readPrice(item.harga);
+        if (amount !== null) card.append(node("strong", rupiah.format(amount)));
+        else card.append(node("p", "Harga belum tersedia."));
         card.append(node("p", [item.satuan, item.catatan].filter(Boolean).join(". ")));
         addonFragment.append(card);
       });

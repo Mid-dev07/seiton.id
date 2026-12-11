@@ -25,32 +25,36 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version-file: .node-version
+          cache: npm
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
       - name: Run source integrity and SEO content checks
         run: npm run check
-      - name: Build main website
-        run: npm run build:site
-      - name: Build demo website
-        run: npm run build:demo
-      - name: Verify static output and SEO metadata
-        run: node scripts/check-site-build.mjs && node scripts/check-seo-build.mjs
+      - name: Build and verify main and demo sites
+        run: npm run check:build
+      - name: Run audit regression tests
+        run: |
+          node --test scripts/test-phase1-consult-pricing.mjs
+          node scripts/test-phase2-routing-navigation.mjs
       - name: Check performance budget
         run: npm run check:performance
       - name: Check demo image assets
         run: npm run check:assets
-      - name: Install audit tooling and Chromium
-        run: |
-          npm install --no-save --package-lock=false playwright @axe-core/playwright lighthouse
-          npx playwright install --with-deps chromium
+      - name: Install Chromium for the locked Playwright version
+        run: ./node_modules/.bin/playwright install --with-deps chromium
       - name: Start local preview servers
         run: |
           python3 -m http.server 4321 --directory dist >/tmp/seiton-main.log 2>&1 &
           python3 -m http.server 4322 --directory dist-demo >/tmp/seiton-demo.log 2>&1 &
+          for url in "$MAIN_BASE_URL" "$DEMO_BASE_URL"; do
+            curl --fail --silent --show-error --output /dev/null --retry 10 --retry-connrefused --retry-delay 1 --max-time 5 "$url/"
+          done
       - name: Test Google Tag Manager container
         run: npm run test:tag-manager
       - name: Test customer journey and responsive layouts
