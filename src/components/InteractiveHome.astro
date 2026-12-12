@@ -1,6 +1,7 @@
 ---
 import services from "../data/services.json";
 import site from "../data/site.json";
+import { siteUrls } from "../utils/site-urls.js";
 import ServiceCard from "./ServiceCard.astro";
 
 const serviceBySlug = Object.fromEntries(services.map((service) => [service.slug, service]));
@@ -111,39 +112,22 @@ const nonEtalaseFeatured = featuredServices.filter((service) => service.slug !==
 
     <div class="ih-hero-layout">
       <div class="ih-hero-copy">
-        <p class="ih-overline">SEITON.ID · TATA USAHAMU, MUDAHKAN PELANGGAN</p>
         <h1>Jasa katalog digital<br /><span>&amp; website UMKM.</span></h1>
-        <p class="ih-lead">Bantu pelanggan menemukan produk, membaca informasi usaha, dan menghubungi bisnismu melalui katalog, menu digital, website, serta alur pemesanan yang lebih tertata.</p>
+        <p class="ih-lead">Bikin pelanggan lebih mudah menemukan produkmu, melihat menu, dan tahu cara pesan tanpa harus bertanya satu per satu.</p>
         <div class="ih-actions">
-          <a class="ih-button ih-button-primary" href="#konsultasi">Konsultasi gratis <span aria-hidden="true">↗</span></a>
-          <a class="ih-button ih-button-secondary" href="#simulasi">Lihat simulasi <span aria-hidden="true">↓</span></a>
+          <a class="ih-button ih-button-primary" href={siteUrls.demo + "/katalog-whatsapp/"}>Coba contoh katalog</a>
+          <a class="ih-button ih-button-secondary" href="#konsultasi">Konsultasi gratis <span aria-hidden="true">↓</span></a>
         </div>
-        <p class="ih-hero-footnote">Mulai dari solusi yang diperlukan. Kembangkan ketika usaha siap.</p>
+        <p class="ih-hero-footnote">Punya menu sendiri? <a href={siteUrls.demo + "/menu-qr/"}>Coba demo Menu QR</a>.</p>
       </div>
 
-      <div class="ih-hero-visual" aria-label="Gambaran layanan Seiton">
-        <div class="ih-visual-board">
-          <div class="ih-board-heading">
-            <span>ETALASE INFORMASI USAHA</span>
-            <span class="ih-board-dot">CONTOH</span>
-          </div>
-          <div class="ih-board-core">
-            <div class="ih-core-symbol" aria-hidden="true"><span></span><span></span><span></span></div>
-            <div>
-              <strong>Informasi lebih tertata.</strong>
-              <small>Produk · Menu · Profil · Kontak</small>
-            </div>
-          </div>
-          <div class="ih-board-branches">
-            <div><span class="ih-branch-mark ih-branch-orange">01</span><b>Katalog produk</b><small>WhatsApp Business</small></div>
-            <div><span class="ih-branch-mark ih-branch-sage">02</span><b>Menu digital</b><small>Melalui kode QR</small></div>
-            <div><span class="ih-branch-mark ih-branch-ink">03</span><b>Profil usaha</b><small>Informasi &amp; lokasi</small></div>
-          </div>
-          <div class="ih-board-footer"><span>Dirancang sesuai kebutuhan usaha</span><span>Seiton.id</span></div>
-        </div>
-        <span class="ih-visual-sticker ih-sticker-one">RAPI<br />DAN JELAS</span>
-        <span class="ih-visual-sticker ih-sticker-two">MUDAH<br />DIBAGIKAN</span>
-      </div>
+      <figure class="ih-hero-visual">
+        <img src="/assets/site-previews/catalog-roti.webp" alt="Roti sobek dalam katalog Kedai Contoh" width="480" height="480" fetchpriority="high" />
+        <figcaption>
+          <span><strong>Kedai Contoh</strong><small>Contoh katalog usaha kuliner</small></span>
+          <a href={siteUrls.demo + "/website-katalog/"}>Lihat contoh website</a>
+        </figcaption>
+      </figure>
     </div>
 
     <div class="ih-module-workspace">
@@ -258,7 +242,7 @@ const nonEtalaseFeatured = featuredServices.filter((service) => service.slug !==
                 <div class="ih-menu-row"><img src="/assets/site-previews/menu-teh.webp" alt="Minuman teh pada pratinjau menu QR (ilustrasi)" width="480" height="480" loading="lazy" decoding="async" /><span><b>Minuman pilihan</b><small>Nama, deskripsi, dan harga diisi dari data pemilik</small></span><i aria-hidden="true">→</i></div>
                 <div class="ih-menu-row"><img src="/assets/site-previews/combo-paket.webp" alt="Paket menu pada pratinjau menu QR (ilustrasi)" width="480" height="480" loading="lazy" decoding="async" /><span><b>Paket menu</b><small>Rincian paket berdasarkan data usaha</small></span><i aria-hidden="true">→</i></div>
               </div>
-              <div class="ih-qr-card"><span class="ih-qr-placeholder" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><b>Scan untuk melihat menu</b><small>Ilustrasi kode QR, bukan tautan aktif.</small></div>
+              <div class="ih-qr-card"><span class="ih-qr-placeholder" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><a class="ih-button ih-button-secondary" href={siteUrls.demo + "/menu-qr/"}>Buka demo Menu QR</a><small>Gambar QR ini hanya ilustrasi.</small></div>
             </div>
           </div>
 

@@ -165,7 +165,11 @@ check(pageStyles.includes(".demo-notice{"), "Keterangan demonstrasi belum dipisa
 
 
 const pricing = read("src/pages/harga/index.astro");
-check(pricing.includes("https://admin.seiton.biz.id/api/pricing"), "Sumber harga lama harus tetap digunakan.");
+check(read("src/utils/pricing.js").includes("https://admin.seiton.biz.id/api/pricing") &&
+  pricing.includes("fetch(pricingUrl,") && read("src/pages/layanan/[slug].astro").includes("fetch(pricingUrl,"),
+  "Harga dan detail layanan harus memakai sumber harga resmi yang sama.");
+check(pricing.includes("data-contact={whatsapp.url}") && !pricing.includes("6288809294868"),
+  "Kartu harga harus memakai kontak WhatsApp dari site.json.");
 check(pricing.includes("angka cadangan") && pricing.includes("tidak menampilkan angka"), "Halaman harga harus menghindari angka fallback.");
 check(pricing.includes("Sistem Bot UMKM dan Paket Combo"), "Penawaran layanan lanjutan belum ada.");
 

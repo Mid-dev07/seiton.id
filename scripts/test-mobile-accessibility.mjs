@@ -7,7 +7,7 @@ import AxeBuilder from "@axe-core/playwright";
 const mainBase = (process.env.MAIN_BASE_URL || "http://127.0.0.1:4321").replace(/\/+$/, "");
 const demoBase = (process.env.DEMO_BASE_URL || "http://127.0.0.1:4322").replace(/\/+$/, "");
 const sites = [
-  { name: "main", base: mainBase, routes: ["/", "/layanan/", "/harga/", "/cerita/", "/kontak/"] },
+  { name: "main", base: mainBase, routes: ["/", "/layanan/", "/layanan/setup-ai-gateway-bot/", "/layanan/website-katalog/", "/harga/", "/cerita/", "/kontak/"] },
   { name: "demo", base: demoBase, routes: ["/", "/katalog-whatsapp/", "/menu-qr/", "/website-katalog/", "/bot-umkm/"] }
 ];
 const widths = [320, 360, 390];
@@ -27,11 +27,22 @@ try {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
   const page = await context.newPage();
   page.setDefaultTimeout(12000);
+  await page.route("https://admin.seiton.biz.id/api/pricing", route => route.fulfill({
+    headers: { "access-control-allow-origin": "*" },
+    json: { produk: [
+      { id: "setup-ai-gateway-bot", nama: "Setup AI Gateway", tersedia: false, harga: 1000 },
+      { id: "katalog", nama: "Website Katalog", tersedia: true, harga: 9000 }
+    ], tambahan: [] }
+  }));
   for (const site of sites) {
     for (const route of site.routes) {
       const url = site.base + route;
       const response = await page.goto(url, { waitUntil: "domcontentloaded" });
       assert.ok(response && response.ok(), "Page failed to load: " + url);
+      if (await page.locator("[data-pricing-id]").count()) {
+        await page.locator("[data-pricing-id][data-state]").waitFor();
+      }
+      if (route === "/harga/") await page.locator("#price-grid .price-card").waitFor();
       for (const width of widths) {
         await page.setViewportSize({ width, height: 844 });
         const dimensions = await page.evaluate(() => {

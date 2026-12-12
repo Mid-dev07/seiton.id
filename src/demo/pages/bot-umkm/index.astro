@@ -19,11 +19,11 @@ const ranked=[...dataset.products].sort((a,b)=>b.soldDuringPeriod-a.soldDuringPe
       <div class="bot-shop-layout">
         <div class="bot-catalog">
           <nav class="bot-category-nav" aria-label="Kategori produk">{groups.map((group)=><a href={"#bot-"+group.id}>{group.category}</a>)}</nav>
-          {groups.map((group)=><section class="bot-product-group" id={"bot-"+group.id}><div class="bot-group-title"><h3>{group.category}</h3><span>{group.products.length} item</span></div><div class="bot-product-grid">{group.products.map((product)=>{const image=demoImages[product.sku];return <article class="bot-product-card" data-product={product.sku}><div class="bot-product-image">{image?<img src={image.src} srcset={image.srcset} sizes="(max-width: 500px) calc(100vw - 48px), (max-width: 700px) calc(50vw - 32px), (max-width: 900px) calc(33vw - 24px), 320px" width="640" height="640" alt={image.alt} loading="lazy" decoding="async"/>:<span>Foto produk contoh belum tersedia</span>}</div><div class="bot-product-content"><p class="card-kicker">{product.sku}</p><h4>{product.name}</h4><p>{product.description}</p><div class="bot-product-bottom"><div><strong>{rupiah(product.price)}</strong><small data-stock-label={product.sku}>Stok contoh: {product.stockAfterPeriod}</small></div><button type="button" data-add={product.sku} class="bot-add-button">+ Tambah</button></div></div></article>;})}</div></section>)}
+          {groups.map((group)=><section class="bot-product-group" id={"bot-"+group.id}><div class="bot-group-title"><h3>{group.category}</h3><span>{group.products.length} item</span></div><div class="bot-product-grid">{group.products.map((product)=>{const image=demoImages[product.sku];return <article class="bot-product-card" data-product={product.sku}><div class="bot-product-image">{image?<img src={image.src} srcset={image.srcset} sizes="(max-width: 500px) calc(100vw - 48px), (max-width: 700px) calc(50vw - 32px), (max-width: 900px) calc(33vw - 24px), 320px" width="640" height="640" alt={image.alt} loading="lazy" decoding="async"/>:<span>Foto produk contoh belum tersedia</span>}</div><div class="bot-product-content"><p class="card-kicker">{product.sku}</p><h4>{product.name}</h4><p>{product.description}</p><div class="bot-product-bottom"><div><strong>{rupiah(product.price)}</strong><small data-stock-label={product.sku}>Stok contoh: {product.stockAfterPeriod}</small></div><button type="button" data-add={product.sku} aria-label={"+ Tambah " + product.name} class="bot-add-button">+ Tambah</button></div></div></article>;})}</div></section>)}
         </div>
         <aside class="bot-cart"><p class="eyebrow">KERANJANG DEMO</p><h3>Pesanan kamu</h3><div id="bot-cart-items" aria-live="polite"><p class="muted-note">Keranjang masih kosong.</p></div><div class="bot-total"><span>Total contoh</span><strong id="bot-cart-total">Rp0</strong></div><button id="bot-checkout-open" type="button" class="button button-primary" disabled>Lanjutkan pesanan</button>
           <form id="bot-checkout-form" hidden><h4>Data pesanan contoh</h4><label for="bot-customer">Nama pelanggan</label><input id="bot-customer" type="text" value="Pelanggan Demo" maxlength="40" required/><fieldset><legend>Metode pembayaran simulasi</legend><label><input type="radio" name="bot-payment" value="QRIS" checked/> QRIS</label><label><input type="radio" name="bot-payment" value="Transfer Bank"/> Transfer bank</label><label><input type="radio" name="bot-payment" value="Tunai"/> Tunai</label></fieldset><div class="bot-action-row"><button id="bot-checkout-cancel" class="button button-secondary" type="button">Kembali</button><button class="button button-primary" type="submit">Buat pesanan demo</button></div></form>
-          <div id="bot-order-result" class="bot-result" hidden><p class="card-kicker">RINGKASAN PESANAN DEMO</p><strong id="bot-order-id"></strong><p id="bot-order-status"></p><strong id="bot-order-total"></strong><div class="bot-action-row"><button type="button" id="bot-send-proof" class="button button-primary">Kirim konfirmasi simulasi</button><button type="button" id="bot-cancel-order" class="button button-secondary">Batalkan</button></div><small>Tidak ada uang atau bukti transfer yang dikirim.</small></div>
+          <div id="bot-order-result" class="bot-result" hidden><p class="card-kicker">RINGKASAN PESANAN DEMO</p><strong id="bot-order-id"></strong><p id="bot-order-status" role="status"></p><strong id="bot-order-total"></strong><div class="bot-action-row"><button type="button" id="bot-send-proof" class="button button-primary">Kirim konfirmasi simulasi</button><button type="button" id="bot-cancel-order" class="button button-secondary">Batalkan</button></div><small>Tidak ada uang atau bukti transfer yang dikirim.</small></div>
         </aside>
       </div>
       <section class="bot-help"><div><p class="eyebrow">BANTUAN PELANGGAN</p><h3>Contoh respons otomatis</h3><p>Pilih topik untuk melihat contoh respons bantuan.</p></div><div class="bot-help-buttons"><button data-help="menu">Lihat menu</button><button data-help="order">Cara memesan</button><button data-help="payment">Pembayaran</button><button data-help="status">Status pesanan</button></div><div id="bot-help-response" role="status" aria-live="polite">Pilih topik bantuan.</div></section>
@@ -54,12 +54,16 @@ const ranked=[...dataset.products].sort((a,b)=>b.soldDuringPeriod-a.soldDuringPe
     function renderCart(){
       const items=[...cart.values()];totalNode.textContent=money(total());checkout.disabled=!items.length;
       if(!items.length){cartNode.innerHTML='<p class="muted-note">Keranjang masih kosong.</p>';return;}
-      cartNode.innerHTML=items.map((i)=>'<div class="bot-cart-row"><div><strong>'+esc(i.name)+'</strong><small>'+money(i.price)+' × '+i.quantity+'</small></div><div class="bot-quantity"><button type="button" data-step="-1" data-sku="'+esc(i.sku)+'">−</button><span>'+i.quantity+'</span><button type="button" data-step="1" data-sku="'+esc(i.sku)+'">+</button></div></div>').join("");
+      cartNode.innerHTML=items.map((i)=>'<div class="bot-cart-row"><div><strong>'+esc(i.name)+'</strong><small>'+money(i.price)+' × '+i.quantity+'</small></div><div class="bot-quantity"><button type="button" data-step="-1" aria-label="Kurangi satu '+esc(i.name)+'" data-sku="'+esc(i.sku)+'">−</button><span>'+i.quantity+'</span><button type="button" data-step="1" aria-label="Tambah satu '+esc(i.name)+'" data-sku="'+esc(i.sku)+'">+</button></div></div>').join("");
     }
     function setStock(sku){
       const label=root.querySelector('[data-stock-label="'+sku+'"]'),button=root.querySelector('[data-add="'+sku+'"]');
       const remaining=stock.get(sku)||0;if(label)label.textContent="Stok contoh: "+remaining;
-      if(button){button.disabled=remaining<=0;button.textContent=remaining<=0?"Stok demo habis":"+ Tambah";}
+      if(button){
+        button.disabled=remaining<=0;
+        button.textContent=remaining<=0?"Stok demo habis":"+ Tambah";
+        button.setAttribute("aria-label",button.textContent+" "+products.get(sku).name);
+      }
     }
     root.querySelectorAll("[data-add]").forEach((button)=>button.addEventListener("click",()=>{
       const p=products.get(button.dataset.add);if(!p)return;
@@ -70,7 +74,12 @@ const ranked=[...dataset.products].sort((a,b)=>b.soldDuringPeriod-a.soldDuringPe
       const button=event.target.closest("[data-step]");if(!button)return;
       const item=cart.get(button.dataset.sku);if(!item)return;
       const next=item.quantity+Number(button.dataset.step),max=stock.get(item.sku)||0;
-      if(next<1)cart.delete(item.sku);else if(next<=max)cart.set(item.sku,{...item,quantity:next});renderCart();
+      if(next<1)cart.delete(item.sku);else if(next<=max)cart.set(item.sku,{...item,quantity:next});
+      if(!cart.size){form.hidden=true;checkout.hidden=false;}
+      renderCart();
+      // The cart is rebuilt. Restore the same control, or return to the removed product.
+      const replacement = cartNode.querySelector('[data-step="'+button.dataset.step+'"][data-sku="'+item.sku+'"]');
+      (replacement || root.querySelector('[data-add="'+item.sku+'"]'))?.focus();
     });
     checkout.addEventListener("click",()=>{if(!cart.size)return;form.hidden=false;checkout.hidden=true;});
     root.querySelector("#bot-checkout-cancel").addEventListener("click",()=>{form.hidden=true;checkout.hidden=false;});
@@ -78,9 +87,18 @@ const ranked=[...dataset.products].sort((a,b)=>b.soldDuringPeriod-a.soldDuringPe
       root.querySelector("#bot-owner-count").textContent=orders.length+" pesanan";
       const target=root.querySelector("#bot-owner-orders");
       if(!orders.length){target.innerHTML='<p class="muted-note">Belum ada pesanan demo. Buat pesanan dari tampilan pelanggan.</p>';return;}
-      target.innerHTML=[...orders].reverse().map((o)=>'<article class="bot-order-card"><div class="bot-order-heading"><div><strong>'+esc(o.id)+'</strong><small>'+esc(o.customer)+'</small></div><span>'+esc(o.label)+'</span></div><p>'+o.items.map((i)=>esc(i.name)+' × '+i.quantity).join(", ")+'</p><div class="bot-order-heading"><strong>'+money(o.total)+'</strong><small>'+esc(o.payment)+'</small></div>'+((o.status==="REVIEW"||o.status==="CASH")?'<div class="bot-action-row"><button type="button" class="button button-primary" data-approve="'+o.id+'">Setujui simulasi</button><button type="button" class="button button-secondary" data-reject="'+o.id+'">Tolak simulasi</button></div>':"")+'</article>').join("");
+      target.innerHTML=[...orders].reverse().map((o)=>'<article class="bot-order-card"><div class="bot-order-heading"><div><strong>'+esc(o.id)+'</strong><small>'+esc(o.customer)+'</small></div><span>'+esc(o.label)+'</span></div><p>'+o.items.map((i)=>esc(i.name)+' × '+i.quantity).join(", ")+'</p><div class="bot-order-heading"><strong>'+money(o.total)+'</strong><small>'+esc(o.payment)+'</small></div>'+((o.status==="REVIEW"||o.status==="CASH")?'<div class="bot-action-row"><button type="button" class="button button-primary" data-approve="'+o.id+'" aria-label="Setujui simulasi '+esc(o.id)+'">Setujui simulasi</button><button type="button" class="button button-secondary" data-reject="'+o.id+'" aria-label="Tolak simulasi '+esc(o.id)+'">Tolak simulasi</button></div>':"")+'</article>').join("");
     }
-    function status(order,state,label){order.status=state;order.label=label;if(activeOrder===order){root.querySelector("#bot-order-status").textContent=label;root.querySelector("#bot-send-proof").hidden=!(state==="WAIT"||state==="REJECTED");root.querySelector("#bot-cancel-order").hidden=!(state==="WAIT"||state==="REVIEW");}refreshOrders();}
+    const canCancel = (order) => ["WAIT", "REVIEW", "CASH"].includes(order.status);
+    function status(order,state,label){
+      order.status=state;order.label=label;
+      if(activeOrder===order){
+        root.querySelector("#bot-order-status").textContent=label;
+        root.querySelector("#bot-send-proof").hidden=!(state==="WAIT"||state==="REJECTED");
+        root.querySelector("#bot-cancel-order").hidden=!canCancel(order);
+      }
+      refreshOrders();
+    }
     form.addEventListener("submit",(event)=>{
       event.preventDefault();if(!cart.size)return;
       const customer=root.querySelector("#bot-customer").value.trim();if(!customer)return;
@@ -90,15 +108,15 @@ const ranked=[...dataset.products].sort((a,b)=>b.soldDuringPeriod-a.soldDuringPe
       items.forEach((i)=>{stock.set(i.sku,stock.get(i.sku)-i.quantity);setStock(i.sku);});
       sequence+=1;const order={id:"DEMO-"+String(sequence).padStart(4,"0"),customer,payment,items,total:items.reduce((s,i)=>s+i.price*i.quantity,0),status:payment==="Tunai"?"CASH":"WAIT",label:payment==="Tunai"?"Menunggu konfirmasi tunai":"Menunggu pembayaran"};
       orders.push(order);activeOrder=order;cart.clear();renderCart();form.hidden=true;checkout.hidden=false;result.hidden=false;
-      root.querySelector("#bot-order-id").textContent=order.id;root.querySelector("#bot-order-status").textContent=order.label;root.querySelector("#bot-order-total").textContent=money(order.total);
-      root.querySelector("#bot-send-proof").hidden=payment==="Tunai";root.querySelector("#bot-cancel-order").hidden=false;refreshOrders();
+      root.querySelector("#bot-order-id").textContent=order.id;root.querySelector("#bot-order-total").textContent=money(order.total);
+      status(order,order.status,order.label);
     });
     root.querySelector("#bot-send-proof").addEventListener("click",()=>{
       if(!activeOrder)return;status(activeOrder,"REVIEW","Menunggu pemeriksaan pemilik");
       root.querySelector("#bot-order-status").textContent=activeOrder.label;
     });
     root.querySelector("#bot-cancel-order").addEventListener("click",()=>{
-      if(!activeOrder||!["WAIT","REVIEW"].includes(activeOrder.status))return;
+      if(!activeOrder||!canCancel(activeOrder))return;
       activeOrder.items.forEach((i)=>{stock.set(i.sku,(stock.get(i.sku)||0)+i.quantity);setStock(i.sku);});
       status(activeOrder,"CANCELLED","Dibatalkan dalam simulasi");
     });

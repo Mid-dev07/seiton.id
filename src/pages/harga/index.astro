@@ -1,6 +1,9 @@
 ---
 import Base from "../../layouts/Base.astro";
 import WhatsAppCTA from "../../components/WhatsAppCTA.astro";
+import site from "../../data/site.json";
+const whatsapp = site.contacts.find((contact) => contact.label === "WhatsApp");
+if (!whatsapp) throw new Error("Kontak WhatsApp resmi belum dikonfigurasi.");
 ---
 <Base title="Harga Layanan Seiton.id" description="Informasi harga layanan Seiton.id. Harga tetap ditampilkan dari API resmi; sistem lanjutan menggunakan penawaran tertulis.">
   <section class="page-hero">
@@ -38,7 +41,7 @@ import WhatsAppCTA from "../../components/WhatsAppCTA.astro";
         <button id="price-retry" type="button" class="button button-secondary">Coba Muat Ulang</button>
         <WhatsAppCTA label="Konsultasi Harga via WhatsApp" message="Halo Seiton.id, halaman harga sedang belum dapat dimuat. Boleh minta rincian harga layanan terbaru?"/>
       </div>
-      <div id="price-grid" class="card-grid price-grid"></div>
+      <div id="price-grid" data-contact={whatsapp.url} class="card-grid price-grid"></div>
 
       <section id="price-unavailable-section" class="price-unavailable-section" hidden aria-labelledby="price-unavailable-title">
         <div class="price-subheading">
@@ -70,6 +73,7 @@ import WhatsAppCTA from "../../components/WhatsAppCTA.astro";
   </section>
 </Base>
 <script>
+  import { pricingUrl, productState, readPrice, validatePricing } from "../../utils/pricing.js";
   const statusNode = document.querySelector("#price-status");
   const errorActions = document.querySelector("#price-error-actions");
   const retryButton = document.querySelector("#price-retry");
@@ -87,10 +91,6 @@ import WhatsAppCTA from "../../components/WhatsAppCTA.astro";
     return element;
   }
 
-  function readPrice(value) {
-    return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
-  }
-
   function cardFor(item, packageParts) {
     const card = node("article", "", "card price-card");
     card.id = item.id || "";
@@ -98,7 +98,9 @@ import WhatsAppCTA from "../../components/WhatsAppCTA.astro";
     card.append(node("p", item.unggulan ? "Paket gabungan" : "Layanan Seiton", "card-kicker"));
     card.append(node("h3", item.nama));
 
-    if (item.tersedia === false) {
+    const state = productState(item);
+    if (state === "unknown") return null;
+    if (state === "unavailable") {
       card.classList.add("price-card-unavailable");
       card.append(node("p", "Belum tersedia sementara", "price-unavailable"));
       card.append(node("p", item.deskripsi || ""));
@@ -106,7 +108,6 @@ import WhatsAppCTA from "../../components/WhatsAppCTA.astro";
     }
 
     const amount = readPrice(item.harga);
-    if (amount === null) return null;
     let description = item.deskripsi || "";
     let features = Array.isArray(item.fitur) ? item.fitur : [];
 
@@ -130,7 +131,8 @@ import WhatsAppCTA from "../../components/WhatsAppCTA.astro";
     features.forEach((feature) => list.append(node("li", feature)));
     if (features.length) card.append(list);
     const link = node("a", "Tanya layanan", "button button-primary");
-    link.href = "https://wa.me/6288809294868?text=" + encodeURIComponent(item.pesan || "Halo Seiton.id, saya ingin bertanya tentang layanan.");
+    link.setAttribute("aria-label", "Tanya layanan: " + item.nama);
+    link.href = grid.dataset.contact + "?text=" + encodeURIComponent(item.pesan || "Halo Seiton.id, saya ingin bertanya tentang layanan.");
     link.target = "_blank";
     link.rel = "noopener noreferrer";
     card.append(link);
@@ -150,22 +152,19 @@ import WhatsAppCTA from "../../components/WhatsAppCTA.astro";
     if (errorActions) errorActions.hidden = true;
     if (retryButton) retryButton.disabled = true;
     try {
-      const response = await fetch("https://admin.seiton.biz.id/api/pricing", {
+      const response = await fetch(pricingUrl, {
         method: "GET",
         mode: "cors",
         cache: forceReload ? "reload" : "default",
         signal: controller.signal
       });
       if (!response.ok) throw new Error("Sumber harga tidak dapat diakses.");
-      const data = await response.json();
-      if (!Array.isArray(data.produk) || !Array.isArray(data.tambahan) || data.produk.length === 0) {
-        throw new Error("Format data harga tidak sesuai.");
-      }
+      const data = validatePricing(await response.json());
 
       const productById = new Map(data.produk.filter((item) => item && typeof item === "object").map((product) => [product.id, product]));
       const parts = ["katalog", "profile", "telegram"].map((id) => {
         const product = productById.get(id);
-        const amount = readPrice(product?.harga);
+        const amount = productState(product) === "available" ? readPrice(product.harga) : null;
         return amount === null ? null : { name: product.nama, amount };
       });
       const packageParts = parts.every((part) => part !== null) ? parts : null;
