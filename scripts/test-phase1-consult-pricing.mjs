@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { runInNewContext } from "node:vm";
+import * as pricingUtils from "../src/utils/pricing.js";
 
 const home = readFileSync(new URL("../src/components/InteractiveHome.astro", import.meta.url), "utf8");
 const pricing = readFileSync(new URL("../src/pages/harga/index.astro", import.meta.url), "utf8");
@@ -15,6 +16,7 @@ function element(tag = "div") {
     classList: { add() {} },
     handlers: new Map(),
     addEventListener(name, fn) { this.handlers.set(name, fn); },
+    setAttribute(name, value) { this[name] = value; },
     removeAttribute(name) { if (name === "data-state") delete this.dataset.state; },
     append(...nodes) {
       for (const node of nodes) this.children.push(...(node.tag === "fragment" ? node.children.splice(0) : [node]));
@@ -37,7 +39,10 @@ async function renderPrices(payload) {
     createElement: element,
     createDocumentFragment: () => element("fragment"),
   };
-  await runInNewContext(getScript(pricing), {
+  document.querySelector("#price-grid").dataset.contact = "https://wa.me/6200000000";
+  const script = getScript(pricing).replace(/^\s*import [^;]+;/, "");
+  await runInNewContext(script, {
+    ...pricingUtils,
     document,
     window: { setTimeout, clearTimeout },
     AbortController,
@@ -50,7 +55,7 @@ async function renderPrices(payload) {
   });
   return document.querySelector;
 }
-const product = (id, harga, extra) => ({ id, nama: id, harga, ...extra });
+const product = (id, harga, extra) => ({ id, nama: id, harga, tersedia: true, ...extra });
 
 test("consultation fields cannot implicitly submit even without JavaScript", () => {
   const section = home.match(/<section\b[^>]*\bid="konsultasi"[^>]*>[\s\S]*?<\/section>/)?.[0];
@@ -157,4 +162,21 @@ test("bundle comparisons exclude invalid prices and accept complete prices inclu
 test("without JavaScript pricing offers a contact, not an endless loading state", () => {
   assert.match(pricing, /<p\b[^>]*\bid="price-status"[^>]*\bhidden\b/);
   assert.match(pricing, /<noscript>[\s\S]*?memerlukan JavaScript[\s\S]*?<WhatsAppCTA\b[\s\S]*?<\/noscript>/);
+});
+
+test("a price alone cannot open sales or offer a disabled package part", async () => {
+  const query = await renderPrices({
+    produk: [
+      product("katalog", 5000, { tersedia: false }),
+      product("profile", 3000), product("telegram", 2000),
+      product("paket-website-telegram", 9000),
+      product("missing", 0, { tersedia: undefined }),
+      product("string", 7000, { tersedia: "false" }),
+    ], tambahan: [],
+  });
+  assert.deepEqual(cards(query("#price-grid")), ["profile", "telegram", "paket-website-telegram"]);
+  assert.deepEqual(cards(query("#price-unavailable-grid")), ["katalog"]);
+  assert.equal(byTag(query("#price-unavailable-grid").children[0], "a"), undefined);
+  assert.equal(byTag(query("#price-grid").children[2], "ul"), undefined);
+  assert.match(byTag(query("#price-grid").children[0], "a").href, /^https:\/\/wa\.me\/6200000000\?text=/);
 });

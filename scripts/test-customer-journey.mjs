@@ -32,9 +32,11 @@ const check = (condition, message) => {
 };
 const fixture = {
   produk: [
-    { id: "katalog", nama: "Katalog Produk", harga: 259000, deskripsi: "Katalog digital", fitur: ["Foto produk"] },
-    { id: "profile", nama: "Website Profile Usaha", harga: 349000, deskripsi: "Website profil", fitur: ["Profil usaha"] },
-    { id: "telegram", nama: "Bot Pesanan Telegram", harga: 499000, deskripsi: "Bot pemesanan", fitur: ["Alur pesanan"] }
+    { id: "katalog", tersedia: true, nama: "Katalog Produk", harga: 259000, deskripsi: "Katalog digital", fitur: ["Foto produk"] },
+    { id: "profile", tersedia: true, nama: "Website Profile Usaha", harga: 349000, deskripsi: "Website profil", fitur: ["Profil usaha"] },
+    { id: "telegram", tersedia: true, nama: "Bot Pesanan Telegram", harga: 499000, deskripsi: "Bot pemesanan", fitur: ["Alur pesanan"] },
+    { id: "setup-ai-gateway-bot", nama: "Gateway", tersedia: false, harga: 1000 },
+    { id: "setup-portal-otp", nama: "Portal", tersedia: false, harga: 1000 }
   ],
   tambahan: [
     { nama: "Domain biz.id", harga: 49000, satuan: "1 tahun", catatan: "Opsional" }
@@ -123,6 +125,21 @@ try {
   const homepageHeading = (await page.locator("main h1").innerText()).replace(/\s+/g, " ").trim();
   check(/jasa katalog digital/i.test(homepageHeading) && /website umkm/i.test(homepageHeading),
     "H1 homepage harus menjelaskan layanan katalog digital dan website UMKM.");
+  const hero = page.locator(".ih-hero-layout");
+  const heroDemoLinks = [
+    ["Coba contoh katalog", "/katalog-whatsapp/"],
+    ["Coba demo Menu QR", "/menu-qr/"],
+    ["Lihat contoh website", "/website-katalog/"]
+  ];
+  for (const [label, route] of heroDemoLinks) {
+    check(await hero.getByRole("link", { name: label, exact: true }).getAttribute("href") === expectedDemoBase + route,
+      "Tautan langsung demo beranda salah: " + label);
+  }
+  check(await hero.getByRole("link", { name: "Konsultasi gratis", exact: true }).getAttribute("href") === "#konsultasi",
+    "CTA konsultasi beranda harus tetap menuju panel konsultasi.");
+  await hero.locator("figure img").evaluate((img) => img.decode());
+  check(await hero.locator("figure img").evaluate((img) => img.naturalWidth > 0),
+    "Foto contoh produk di beranda tidak berhasil dimuat.");
   const homepageImages = await page.locator("img").evaluateAll((items) => items.map((image) => ({
     src: new URL(image.currentSrc || image.src, location.href).pathname,
     alt: image.getAttribute("alt"),
@@ -186,6 +203,8 @@ try {
     "Tombol Ganti tidak menyelaraskan pratinjau ke modul berikutnya.");
   await page.locator('[data-sim-tab="menu"]').click();
   check(await page.locator("#ih-panel-menu").isVisible(), "Tab Menu QR tidak menampilkan panel simulasi.");
+  check(await page.locator("#ih-panel-menu").getByRole("link", { name: "Buka demo Menu QR", exact: true }).getAttribute("href") === expectedDemoBase + "/menu-qr/",
+    "Panel Menu QR harus punya tautan demo yang berfungsi.");
   check(await page.locator("#ih-panel-katalog").isHidden(), "Panel Katalog masih terlihat setelah tab Menu QR dipilih.");
   await page.locator('[data-sim-tab="menu"]').press("ArrowRight");
   check(await page.locator('[data-sim-tab="profil"]').getAttribute("aria-selected") === "true",
@@ -252,8 +271,13 @@ try {
   }));
   await pricingPage.goto(mainBase + "/harga/", { waitUntil: "domcontentloaded" });
   await pricingPage.locator("#price-status").waitFor({ state: "hidden", timeout: 8000 });
-  check(await pricingPage.locator(".price-card").count() === 3, "Data harga API sukses tidak membentuk tiga kartu.");
+  check(await pricingPage.locator("#price-grid .price-card").count() === 3, "Data harga API sukses tidak membentuk tiga kartu.");
   check(await pricingPage.locator(".price-addon").count() === 1, "Biaya tambahan dari API tidak ditampilkan.");
+  check(await pricingPage.locator("#price-unavailable-grid .price-card").count() === 2 &&
+    await pricingPage.locator("#price-unavailable-grid a").count() === 0, "Layanan nonaktif tidak boleh ditawarkan.");
+  const wa = site.contacts.find(contact => contact.label === "WhatsApp").url;
+  check(await pricingPage.locator('#price-grid a[href^="' + wa + '?text="]').count() === 3,
+    "Semua pertanyaan harga harus menuju kontak resmi.");
   await pricingPage.unroute(apiUrl);
   await pricingPage.route(apiUrl, (route) => route.fulfill({
     status: 503,
@@ -309,9 +333,58 @@ try {
   const demoLinks = await page.locator(".demo-grid a[href]").evaluateAll((items) => items.map((item) => item.href));
   check(demoLinks.length === 6 && demoLinks.every((href) => href.startsWith(expectedDemoBase + "/")),
     "Kartu demonstrasi harus menuju domain demo untuk environment deployment saat ini.");
-  await page.goto(mainBase + "/layanan/sistem-bot-umkm/", { waitUntil: "domcontentloaded" });
-  check(await page.locator(".aside-demo-link").getAttribute("href") === expectedDemoBase + "/bot-umkm/",
-    "Tautan demo pada halaman detail layanan tidak konsisten.");
+  const demos = {
+    "katalog-produk": "/katalog-whatsapp/", "menu-qr": "/menu-qr/",
+    "profil-google": "/google-business-profile/", "website-katalog": "/website-katalog/",
+    "website-profile": "/website-katalog/tentang/", "sistem-bot-umkm": "/bot-umkm/",
+    "paket-combo": "/paket-combo/"
+  };
+  for (const [slug, path] of Object.entries(demos)) {
+    await page.goto(mainBase + "/layanan/" + slug + "/", { waitUntil: "domcontentloaded" });
+    check(await page.locator("[data-service-demo]").getAttribute("href") === expectedDemoBase + path,
+      "Tautan langsung demo detail salah: " + slug);
+  }
+  // Test only local pages with intercepted responses. Do not follow WhatsApp links.
+  const servicePage = await browser.newPage({ viewport: { width: 320, height: 760 } });
+  servicePage.on("pageerror", (error) => pageErrors.push(error.message));
+  let feed = fixture;
+  await servicePage.route(apiUrl, route => route.fulfill({
+    status: feed ? 200 : 503, headers: { "access-control-allow-origin": "*" }, json: feed || {}
+  }));
+  async function checkDetail(slug, state, message) {
+    await servicePage.goto(mainBase + "/layanan/" + slug + "/");
+    const status = servicePage.locator("[data-pricing-id][data-state]");
+    await status.waitFor({ state: "visible", timeout: 8000 });
+    check(await status.getAttribute("data-state") === state, "Status layanan salah: " + slug);
+    const links = servicePage.locator('main a[href^="https://wa.me/"]');
+    check(await links.count() === 1, "Hanya satu CTA WhatsApp yang mengikuti status: " + slug);
+    const link = new URL(await links.getAttribute("href"));
+    check(link.origin + link.pathname === wa && message.test(link.searchParams.get("text")),
+      "Isi pertanyaan tidak mengikuti status layanan: " + slug);
+    check(await servicePage.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
+      "Detail melampaui layar 320px: " + slug);
+  }
+  for (const slug of ["website-katalog", "website-profile", "bot-telegram"]) {
+    await checkDetail(slug, "available", /meminta rincian penawaran/);
+  }
+  for (const slug of ["setup-ai-gateway-bot", "setup-portal-otp"]) {
+    await checkDetail(slug, "unavailable", /alternatif/);
+  }
+  const target = { id: "setup-portal-otp", tersedia: true, harga: 0 };
+  feed = { produk: [target], tambahan: [] };
+  await checkDetail("setup-portal-otp", "available", /meminta rincian penawaran/);
+  for (const produk of [[{ ...target, tersedia: "false" }], [{ ...target, harga: null }],
+    [target, target], [fixture.produk[0]], null]) {
+    feed = produk ? { produk, tambahan: [] } : null;
+    await checkDetail("setup-portal-otp", "unknown", /apakah .* tersedia\?/);
+  }
+  await servicePage.close();
+  const noJs = await browser.newPage({ javaScriptEnabled: false });
+  await noJs.goto(mainBase + "/layanan/setup-ai-gateway-bot/");
+  check(await noJs.locator('main a[href="/harga/"]').isVisible() &&
+    await noJs.getByRole("link", {name: "Tanya ketersediaan via WhatsApp"}).isVisible(),
+    "Tanpa JavaScript, detail harus tetap menawarkan pengecekan, bukan penawaran.");
+  await noJs.close();
 
   const demoPage = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   demoPage.on("pageerror", (error) => pageErrors.push(error.message));
@@ -375,6 +448,34 @@ try {
           image.naturalWidth + "x" + image.naturalHeight + ").");
     }
   }
+
+  await demoPage.goto(demoBase + "/bot-umkm/");
+  const products = await demoPage.locator(".bot-product-card h4").allTextContents();
+  check(products.length === 15, "Demo bot harus memuat 15 produk.");
+  for (const name of products) {
+    check(await demoPage.getByRole("button", { name: "+ Tambah " + name, exact: true }).count() === 1,
+      "Setiap tombol tambah harus menyebut produknya: " + name);
+  }
+  const add = demoPage.getByRole("button", { name: "+ Tambah " + products[0], exact: true });
+  await add.press("Enter");
+  const plus = demoPage.getByRole("button", { name: "Tambah satu " + products[0], exact: true });
+  const minus = demoPage.getByRole("button", { name: "Kurangi satu " + products[0], exact: true });
+  await plus.press("Enter");
+  check(await plus.evaluate(el => el === document.activeElement) &&
+    await demoPage.locator(".bot-quantity span").textContent() === "2", "Fokus tombol + harus bertahan.");
+  await minus.press("Enter");
+  check(await minus.evaluate(el => el === document.activeElement), "Fokus tombol − harus bertahan.");
+  await demoPage.locator("#bot-checkout-open").press("Enter");
+  await minus.press("Enter");
+  check(await add.evaluate(el => el === document.activeElement) &&
+    !await demoPage.locator("#bot-checkout-form").isVisible(), "Keranjang kosong harus mengembalikan fokus ke produk.");
+  await add.press("Enter");
+  await demoPage.locator("#bot-checkout-open").press("Enter");
+  await demoPage.getByRole("radio", { name: "Tunai" }).check();
+  await demoPage.getByRole("button", {name:"Buat pesanan demo"}).press("Enter");
+  await demoPage.getByRole("button", {name:"Batalkan"}).press("Enter");
+  check((await demoPage.locator("#bot-order-status").textContent()).includes("Dibatalkan"),
+    "Pembatalan tunai melalui keyboard tidak diproses.");
 
   await demoPage.goto(demoBase + "/", { waitUntil: "domcontentloaded" });
   check(await demoPage.locator('meta[name="robots"]').getAttribute("content") === "noindex, nofollow",

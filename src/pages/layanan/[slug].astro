@@ -27,14 +27,26 @@ const serviceSchema = {
     { "@type": "Country", name: "Indonesia" }
   ]
 };
-const demoPath = service.slug === "sistem-bot-umkm"
-  ? "/bot-umkm/"
-  : service.slug === "paket-combo"
-    ? "/paket-combo/"
-    : null;
-const demoText = service.slug === "sistem-bot-umkm"
-  ? "Coba simulasi Sistem Bot UMKM"
-  : "Lihat demonstrasi Paket Combo";
+// Only map products with an exact counterpart in the pricing feed. In particular,
+// "katalog" is a website, not a WhatsApp catalog; the custom combo is not a fixed bundle.
+const pricingIds = {
+  "website-katalog": "katalog",
+  "website-profile": "profile",
+  "bot-telegram": "telegram",
+  "setup-ai-gateway-bot": "setup-ai-gateway-bot",
+  "setup-portal-otp": "setup-portal-otp"
+};
+const pricingId = pricingIds[service.slug];
+const demos = {
+  "katalog-produk": ["/katalog-whatsapp/", "Lihat contoh katalog WhatsApp"],
+  "menu-qr": ["/menu-qr/", "Lihat contoh Menu QR"],
+  "profil-google": ["/google-business-profile/", "Buka panduan Google Business Profile"],
+  "website-katalog": ["/website-katalog/", "Lihat contoh website katalog"],
+  "website-profile": ["/website-katalog/tentang/", "Lihat contoh profil usaha"],
+  "sistem-bot-umkm": ["/bot-umkm/", "Coba simulasi Sistem Bot UMKM"],
+  "paket-combo": ["/paket-combo/", "Lihat demonstrasi Paket Combo"]
+};
+const demo = demos[service.slug];
 ---
 <Base title={service.metaTitle || service.name + " — Layanan Seiton.id"} description={service.metaDescription || service.short} structuredData={serviceSchema}>
   <section class="page-hero">
@@ -42,8 +54,16 @@ const demoText = service.slug === "sistem-bot-umkm"
       <p class="eyebrow">{service.slugLabel}</p>
       <h1>{service.name}</h1>
       <p class="lead">{service.short}</p>
+      {pricingId && (
+        <p class="service-status" role="status" data-pricing-id={pricingId} data-name={service.name}>
+          Cek ketersediaan layanan ini di halaman Harga atau tanyakan melalui WhatsApp.
+        </p>
+      )}
       <div class="actions">
-        <WhatsAppCTA message={"Halo Seiton.id, saya ingin konsultasi tentang " + service.name + "."}/>
+        {pricingId
+          ? <a class="button button-primary" href="/harga/">Lihat harga dan ketersediaan</a>
+          : <WhatsAppCTA message={"Halo Seiton.id, saya ingin konsultasi tentang " + service.name + "."}/>}
+        {demo && <a class="button button-secondary" data-service-demo href={siteUrls.demo + demo[0]}>{demo[1]}</a>}
         <a class="button button-secondary" href="/layanan/">Semua layanan</a>
       </div>
     </div>
@@ -74,8 +94,9 @@ const demoText = service.slug === "sistem-bot-umkm"
         <p class="card-kicker">SEBELUM MULAI</p>
         <h3>Pastikan lingkupnya jelas.</h3>
         <p>Rincian akhir mengikuti penawaran tertulis. Biaya pihak ketiga, domain, API, dan langganan tidak termasuk kecuali tertulis dalam penawaran.</p>
-        <WhatsAppCTA message={"Halo Seiton.id, saya ingin meminta rincian penawaran untuk " + service.name + "."}/>
-        {demoPath ? <a class="aside-demo-link" href={siteUrls.demo + demoPath}>{demoText} →</a> : null}
+        {pricingId
+          ? <WhatsAppCTA label="Tanya ketersediaan via WhatsApp" message={"Halo Seiton.id, apakah " + service.name + " tersedia?"}/>
+          : <WhatsAppCTA message={"Halo Seiton.id, saya ingin meminta rincian penawaran untuk " + service.name + "."}/>}
       </aside>
     </div>
   </section>
@@ -103,7 +124,46 @@ const demoText = service.slug === "sistem-bot-umkm"
   ) : null}
 
 </Base>
+<script>
+  import { pricingUrl, productState, validatePricing } from "../../utils/pricing.js";
+
+  async function showAvailability(status, contact) {
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 5000);
+    status.textContent = "Memeriksa ketersediaan…";
+    try {
+      const response = await fetch(pricingUrl, { signal: controller.signal });
+      if (!response.ok) throw new Error("Harga tidak dapat diakses.");
+      const data = validatePricing(await response.json());
+      const item = data.produk.find(product => product.id === status.dataset.pricingId);
+      const state = productState(item);
+      if (state === "unknown") throw new Error("Status layanan tidak diketahui.");
+      const available = state === "available";
+      const url = new URL(contact.href);
+      const name = status.dataset.name;
+      url.searchParams.set("text", available
+        ? "Halo Seiton.id, saya ingin meminta rincian penawaran untuk " + name + "."
+        : "Halo Seiton.id, apa alternatif yang tersedia untuk " + name + "?");
+      contact.href = url.href;
+      contact.textContent = available ? "Minta penawaran via WhatsApp" : "Tanya alternatif via WhatsApp";
+      status.textContent = available ? "Layanan tersedia." : "Layanan ini belum tersedia dan belum bisa dipesan.";
+      status.dataset.state = state;
+    } catch {
+      // Leave the question-only CTA intact for missing, invalid or unreachable data.
+      status.textContent = "Ketersediaan belum dapat dipastikan. Tanyakan melalui WhatsApp.";
+      status.dataset.state = "unknown";
+    } finally {
+      window.clearTimeout(timeout);
+    }
+  }
+
+  const status = document.querySelector("[data-pricing-id]");
+  const contact = document.querySelector(".detail-aside a.button");
+  if (status && contact) showAvailability(status, contact);
+</script>
 <style>
+  .service-status { color: var(--ink); font-weight: 700; }
+  .service-status[data-state="unavailable"] { color: #963B1D; }
   .service-faq { margin-top: 2rem; }
   .service-faq details { padding: 1rem 0; border-bottom: 1px solid #e5e7eb; }
   .service-faq summary { cursor: pointer; font-weight: 650; }
